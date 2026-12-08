@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VISU · Progreso</title>
+<style>
+:root{--fondo:#10241b;--fieltro:#17342a;--carton:#f1e8d3;--tinta:#2b2418;--oro:#d9b45b;--ok:#6fc28a;--run:#e3b04b;--esp:#8aa39a;--mal:#e0705f}
+*{box-sizing:border-box}body{margin:0;background:var(--fondo);color:#e9efe9;font:16px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif}
+header{padding:14px 16px;background:#0b1812;position:sticky;top:0;z-index:5;border-bottom:1px solid #284a3b}
+h1{margin:0;font:700 20px "Old Standard TT",Georgia,serif;color:var(--oro)}
+#act{font-size:13px;color:var(--esp)}
+main{padding:12px;max-width:980px;margin:auto}
+section{background:var(--fieltro);border-radius:12px;padding:12px;margin:12px 0}
+h2{margin:0 0 8px;font-size:16px;color:var(--oro)}
+.num{display:flex;gap:8px;flex-wrap:wrap}.num div{flex:1;min-width:90px;background:#0e1f17;border-radius:10px;padding:8px;text-align:center}
+.num b{display:block;font-size:24px;color:#fff}.num span{font-size:12px;color:var(--esp)}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;margin:2px 3px 2px 0;background:#0e1f17;border:1px solid #2b5240}
+.chip.ok{border-color:var(--ok);color:var(--ok)}.chip.run{border-color:var(--run);color:var(--run)}.chip.mal{border-color:var(--mal);color:var(--mal)}
+.bar{height:10px;background:#0e1f17;border-radius:6px;overflow:hidden;margin:4px 0 8px}.bar i{display:block;height:100%;background:var(--ok)}
+.card{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #244336;font-size:14px}.card:first-of-type{border:0}
+.card small{color:var(--esp)}.st{white-space:nowrap;font-size:12px}.st.running{color:var(--run)}.st.done{color:var(--ok)}.st.blocked{color:var(--mal)}.st.todo,.st.scheduled{color:var(--esp)}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.filtros button,.filtros input{background:#0e1f17;color:#e9efe9;border:1px solid #2b5240;border-radius:99px;padding:8px 12px;font:inherit;font-size:14px;min-height:40px}
+.filtros button.on{background:var(--oro);color:#1d1608;border-color:var(--oro)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.m{background:var(--carton);color:var(--tinta);border-radius:8px;overflow:hidden;cursor:pointer;border:0;padding:0;text-align:left;font:inherit}
+.m img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#222}.m div{padding:5px 7px;font-size:12px;line-height:1.2}.m b{display:block;font-size:13px}
+#modal{position:fixed;inset:0;background:#000d;display:none;z-index:20;overflow:auto}#modal.on{display:block}
+#ficha{background:var(--carton);color:var(--tinta);max-width:640px;margin:0 auto;min-height:100%;padding:14px}
+#ficha img{width:100%;max-height:60vh;object-fit:contain;background:#222;border-radius:8px}
+#ficha h3{font:700 22px "Old Standard TT",Georgia,serif;margin:8px 0 2px}#ficha p{margin:6px 0}#ficha .l{font-size:15px}#ficha .l b{color:#6b4e12}
+#ficha .cr{font-size:11px;color:#6b6350}#ficha button{margin:4px 4px 8px 0;padding:10px 14px;border-radius:99px;border:1px solid #6b4e12;background:#fff;font:inherit}
+.vacio{color:var(--esp);font-size:14px}
+</style></head><body>
+<header><h1>VISU · Progreso</h1><div id="act">Cargando…</div></header>
+<main>
+<section><h2>Resumen</h2><div class="num" id="num"></div></section>
+<section><h2>Ahora mismo</h2><div id="ahora"></div></section>
+<section><h2>Lotes</h2><div id="lotes"></div></section>
+<section><h2>Muestras ya hechas <small id="ncount" style="color:#8aa39a"></small></h2>
+<div class="filtros" id="filtros"></div><div class="grid" id="grid"></div>
+<p class="vacio" id="vacio" hidden>Aún no hay muestras con ese filtro.</p></section>
+<section><h2>Todo el tablero</h2><div id="tablero"></div></section>
+</main>
+<div id="modal"><div id="ficha"></div></div>
+<script>
+const ROT={roca:["Tipo","Composición","Textura","Origen","Diferencias","Usos y afloramientos en España"],
+mineral:["Clase y fórmula","Cristales","Propiedades diagnósticas","Diferencias","Génesis","Usos y yacimientos en España"],
+fosil:["Grupo","Edad","Rasgos","Diferencias","Vida y ambiente","Interés"],
+"estructura-geologica":["Tipo","Cómo se forma","Rasgos para reconocerla","Diferencias","Ejemplo en España","Interés"],
+espacio:["Tipo de objeto","Distancia y tamaño","Rasgos en la imagen","Diferencias","Origen y evolución","Curiosidad"],
+planta:["Familia","Rasgos","Hábitat y distribución","Biología","Diferencias","Usos o curiosidad"],
+"hongo-liquen":["Grupo","Rasgos","Hábitat","Biología","Diferencias","Comestible, tóxico o interés"],
+animal:["Clasificación","Rasgos","Hábitat","Biología","Diferencias","Curiosidad o protección"],
+histologia:["Tejido u órgano","Tinción y aumento","Rasgos que lo identifican","Diferencias","Función","Dónde se encuentra"]};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ST={running:"en marcha",done:"hecha",blocked:"bloqueada",todo:"en espera",scheduled:"en espera",ready:"lista",review:"en revisión",triage:"en espera"};
+const hace=s=>{s=Math.max(0,s);return s<90?s+" s":s<5400?Math.round(s/60)+" min":(s/3600).toFixed(1)+" h"};
+let D=null,filtro="Todos",q="";
+async function carga(){try{const r=await fetch("data.json?"+Date.now());D=await r.json();pinta()}catch(e){$("#act").textContent="No se pudo cargar: "+e}}
+function pinta(){
+ const now=Date.now()/1000,ms=D.muestras;
+ $("#act").textContent="Última novedad hace "+hace(now-D.actualizado)+" · la página se refresca sola";
+ const corr=D.tarjetas.filter(t=>t.estado==="running"),blq=D.tarjetas.filter(t=>t.estado==="blocked");
+ $("#num").innerHTML=[[ms.length,"muestras hechas"],[D.fotos,"fotos"],[corr.length,"trabajando ahora"],[blq.length,"bloqueadas"]].map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join("");
+ $("#ahora").innerHTML=(corr.map(t=>`<div class="card"><div>${esc(t.titulo)}<br><small>${esc(t.perfil)} · lleva ${hace(now-(t.inicio||now))}</small></div><span class="st running">en marcha</span></div>`).join("")||'<p class="vacio">Nada en marcha ahora mismo.</p>')+(blq.map(t=>`<div class="card"><div>${esc(t.titulo)}<br><small>${esc(t.perfil)} · esperando</small></div><span class="st blocked">bloqueada</span></div>`).join(""));
+ $("#lotes").innerHTML=Object.entries(D.lotes).map(([n,L])=>{const fases=Object.entries(L.fases).map(([f,v])=>{const c=v.hechas===v.total&&v.total?"ok":v.enmarcha?"run":"";return `<span class="chip ${c}">${esc(f)} ${v.hechas}/${v.total}</span>`}).join("");
+  const tot=Object.values(L.fases).reduce((a,v)=>a+v.total,0),hec=Object.values(L.fases).reduce((a,v)=>a+v.hechas,0);
+  return `<div><b>Lote ${esc(n)}</b> <small>· ${L.muestras} muestras escritas</small><div class="bar"><i style="width:${tot?100*hec/tot:0}%"></i></div>${fases}</div>`}).join("")||'<p class="vacio">Sin lotes todavía.</p>';
+ const grupos=["Todos",...new Set(ms.map(m=>m.grupo).filter(Boolean))].sort((a,b)=>a==="Todos"?-1:b==="Todos"?1:a.localeCompare(b));
+ $("#filtros").innerHTML='<input id="q" placeholder="Buscar" value="'+esc(q)+'">'+grupos.map(g=>`<button class="${g===filtro?"on":""}" data-g="${esc(g)}">${esc(g)}</button>`).join("");
+ $("#filtros").onclick=e=>{const g=e.target.dataset?.g;if(g){filtro=g;pinta()}};
+ $("#q").oninput=e=>{q=e.target.value;grilla()};
+ grilla();
+ const orden={running:0,blocked:1,review:2,ready:3,todo:4,scheduled:5,done:6};
+ $("#tablero").innerHTML=[...D.tarjetas].sort((a,b)=>(orden[a.estado]??9)-(orden[b.estado]??9)).map(t=>`<div class="card"><div>${esc(t.titulo)}<br><small>${esc(t.perfil)}</small></div><span class="st ${esc(t.estado)}">${esc(ST[t.estado]||t.estado)}</span></div>`).join("");
+}
+const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function grilla(){const lista=D.muestras.filter(m=>(filtro==="Todos"||m.grupo===filtro)&&(!q||norm(m.nombre+" "+(m.alternativas||[]).join(" ")).includes(norm(q))));
+ $("#ncount").textContent="("+lista.length+")";$("#vacio").hidden=lista.length>0;
+ $("#grid").innerHTML=lista.map(m=>`<button class="m" data-id="${esc(m.id)}"><img loading="lazy" src="${esc(m.fotos[0]||"")}" alt=""><div><b>${esc(m.nombre)}</b>${esc(m.grupo||"")} · ${esc(m.prioridad||"")}</div></button>`).join("");
+ $("#grid").onclick=e=>{const b=e.target.closest(".m");if(b)abre(b.dataset.id)}}
+function abre(id){const m=D.muestras.find(x=>x.id===id);if(!m)return;const rot=ROT[m.tipo]||[];let pistas=0;
+ const fotos=m.fotos.map((f,i)=>`<button data-f="${i}">Foto ${i+1}</button>`).join("");
+ $("#ficha").innerHTML=`<button id="cerrar">← Volver</button><img id="foto" src="${esc(m.fotos[0]||"")}" alt=""><div>${fotos}</div><h3>${esc(m.nombre)}</h3>
+ <p><small>${esc(m.grupo||"")} · ${esc(m.orden||"")} · prioridad ${esc(m.prioridad||"")} · lote ${esc(m.lote)}</small></p>
+ ${(m.alternativas||[]).length?`<p class="l"><b>También acepta:</b> ${esc(m.alternativas.join(", "))}</p>`:""}
+ ${m.info.map((l,i)=>`<p class="l"><b>${esc(rot[i]||"Línea "+(i+1))}:</b> ${esc(l)}</p>`).join("")}
+ <p class="l"><b>Pistas:</b><br>1. ${esc(m.pistas[0]||"—")}<br>2. ${esc(m.pistas[1]||"—")}</p>
+ <p class="cr">${m.creditos.map(c=>esc(c)).join("<br>")}</p>`;
+ $("#modal").classList.add("on");
+ $("#ficha").onclick=e=>{if(e.target.id==="cerrar")$("#modal").classList.remove("on");const f=e.target.dataset?.f;if(f!==undefined)$("#foto").src=m.fotos[+f]}}
+$("#modal").onclick=e=>{if(e.target.id==="modal")$("#modal").classList.remove("on")};
+carga();setInterval(carga,60000);
+</script></body></html>
