@@ -53,7 +53,7 @@ histologia:["Tejido u órgano","Tinción y aumento","Rasgos que lo identifican",
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ST={running:"en marcha",done:"hecha",blocked:"bloqueada",todo:"en espera",scheduled:"en espera",ready:"lista",review:"en revisión",triage:"en espera"};
-const hace=s=>{s=Math.max(0,s);return s<90?s+" s":s<5400?Math.round(s/60)+" min":(s/3600).toFixed(1)+" h"};
+const hace=s=>{s=Math.round(Math.max(0,s));return s<90?s+" s":s<5400?Math.round(s/60)+" min":(s/3600).toFixed(1)+" h"};
 let D=null,filtro="Todos",q="";
 async function carga(){try{const r=await fetch("data.json?"+Date.now());D=await r.json();pinta()}catch(e){$("#act").textContent="No se pudo cargar: "+e}}
 function pinta(){
