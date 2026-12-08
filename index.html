@@ -32,6 +32,9 @@ h2{margin:0 0 8px;font-size:16px;color:var(--oro)}
 <header><h1>VISU · Progreso</h1><div id="act">Cargando…</div></header>
 <main>
 <section><h2>Resumen</h2><div class="num" id="num"></div></section>
+<section id="sdudas"><h2>Fotos en duda <small id="dcount" style="color:#8aa39a"></small></h2>
+<p class="vacio">Mira cada foto y marca si sirve para esa muestra. Tus respuestas se guardan en este móvil; al terminar pulsa «Copiar respuestas» y pégalas en Telegram.</p>
+<div id="dudas"></div><div class="filtros"><button id="dcopy">Copiar respuestas</button><button id="ddesc">Descargar</button></div></section>
 <section><h2>Ahora mismo</h2><div id="ahora"></div></section>
 <section><h2>Lotes</h2><div id="lotes"></div></section>
 <section><h2>Muestras ya hechas <small id="ncount" style="color:#8aa39a"></small></h2>
@@ -51,12 +54,32 @@ planta:["Familia","Rasgos","Hábitat y distribución","Biología","Diferencias",
 animal:["Clasificación","Rasgos","Hábitat","Biología","Diferencias","Curiosidad o protección"],
 histologia:["Tejido u órgano","Tinción y aumento","Rasgos que lo identifican","Diferencias","Función","Dónde se encuentra"]};
 const $=s=>document.querySelector(s);
+const RK="visu-dudas-v1";let RESP={};try{RESP=JSON.parse(localStorage.getItem(RK)||"{}")}catch(e){}
+let dudasKey="";
+function pintaDudas(){const L=D.dudas||[];const k=JSON.stringify(L);if(k===dudasKey)return;dudasKey=k;
+ $("#sdudas").hidden=!L.length;
+ $("#dudas").innerHTML=L.map(d=>{const r=RESP[d.foto]||{};return `<div class="dd" data-f="${esc(d.foto)}" style="border-top:1px solid #244336;padding:10px 0">
+ <img src="${esc(d.ruta)}" alt="" style="width:100%;max-height:55vh;object-fit:contain;background:#0e1f17;border-radius:8px">
+ <p><b>${esc(d.nombre)}</b> <small>· ${esc(d.grupo||"")} · ${esc(d.foto)}</small></p>
+ <p class="vacio">Duda: ${esc(d.motivo)}</p><p class="vacio">${esc(d.ficha)}</p>
+ ${(d.otras||[]).length?`<p class="vacio">Otras fotos de la muestra:</p><div style="display:flex;gap:6px">${d.otras.map(o=>`<img src="${esc(o)}" style="height:80px;border-radius:6px">`).join("")}</div>`:""}
+ <div class="filtros" style="margin-top:8px"><button data-r="VALE" class="${r.v==="VALE"?"on":""}">✅ Vale</button><button data-r="QUITAR" class="${r.v==="QUITAR"?"on":""}">❌ Quitar</button><button data-r="NO SE" class="${r.v==="NO SE"?"on":""}">❓ No sé</button></div>
+ <input class="nota" placeholder="Nota (opcional)" value="${esc(r.n||"")}" style="width:100%;background:#0e1f17;color:#e9efe9;border:1px solid #2b5240;border-radius:10px;padding:10px;font:inherit"></div>`}).join("");
+ cuenta()}
+function cuenta(){const L=D.dudas||[];const n=L.filter(d=>RESP[d.foto]&&RESP[d.foto].v).length;$("#dcount").textContent=L.length?`(${n} de ${L.length} respondidas)`:""}
+function guarda(){localStorage.setItem(RK,JSON.stringify(RESP));cuenta()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(b){const f=b.closest(".dd").dataset.f;RESP[f]=Object.assign(RESP[f]||{},{v:b.dataset.r});guarda();b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}
+ if(e.target.id==="dcopy"||e.target.id==="ddesc"){const txt="FOTOS EN DUDA\n"+(D.dudas||[]).map(d=>{const r=RESP[d.foto]||{};return [r.v||"SIN RESPONDER",d.foto,d.nombre,r.n||""].join(" | ")}).join("\n");
+  if(e.target.id==="dcopy"){(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>alert("Copiado. Pégalo en Telegram."),()=>prompt("Copia este texto:",txt))}
+  else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));a.download="fotos_en_duda.txt";a.click()}}});
+document.addEventListener("input",e=>{if(e.target.classList.contains("nota")){const f=e.target.closest(".dd").dataset.f;RESP[f]=Object.assign(RESP[f]||{},{n:e.target.value});guarda()}});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ST={running:"en marcha",done:"hecha",blocked:"bloqueada",todo:"en espera",scheduled:"en espera",ready:"lista",review:"en revisión",triage:"en espera"};
 const hace=s=>{s=Math.round(Math.max(0,s));return s<90?s+" s":s<5400?Math.round(s/60)+" min":(s/3600).toFixed(1)+" h"};
 let D=null,filtro="Todos",q="";
 async function carga(){try{const r=await fetch("data.json?"+Date.now());D=await r.json();pinta()}catch(e){$("#act").textContent="No se pudo cargar: "+e}}
 function pinta(){
+ pintaDudas();
  const now=Date.now()/1000,ms=D.muestras;
  $("#act").textContent="Última novedad hace "+hace(now-D.actualizado)+" · la página se refresca sola";
  const corr=D.tarjetas.filter(t=>t.estado==="running"),blq=D.tarjetas.filter(t=>t.estado==="blocked");
